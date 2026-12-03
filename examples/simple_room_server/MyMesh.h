@@ -88,7 +88,7 @@
 #endif
 
 // texts sent to users (no diacritics on purpose: some device displays lack the glyphs)
-#define SUBROOM_TXT_HELP       "Prikazy: /rooms, /join <cislo|nazev>, /exit (zpet do lobby), /where, /help"
+#define SUBROOM_TXT_HELP       "Prikazy: /rooms, /join <cislo|nazev>, /exit (zpet do lobby), /where, /online, /help"
 #define SUBROOM_TXT_WHERE      "Jsi v room %s"
 #define SUBROOM_TXT_JOINED     "Jsi v room %s (%d novych zprav)"
 #define SUBROOM_TXT_ALREADY    "Uz jsi v room %s"
@@ -173,8 +173,8 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   bool isRoomActive(int idx) const { return idx == 0 || (idx > 0 && idx < MAX_SUBROOMS && rooms.names[idx][0] != 0); }
   bool hasOptionalRooms() const;
   int  findRoom(const char* key) const;
-  int  formatRoomList(char* out, int max_len, int mark_room) const;
-  void expandWelcome(const ClientInfo* client, char* out, int max_len) const;
+  int  formatRoomList(char* out, int max_len, int mark_room, bool with_online = false);
+  void expandWelcome(const ClientInfo* client, char* out, int max_len);
   void sendNotice(ClientInfo* client, const char* text);
   static const char* findUserCommand(const char* text);
   void handleUserCommand(ClientInfo* client, const char* command, char* reply);

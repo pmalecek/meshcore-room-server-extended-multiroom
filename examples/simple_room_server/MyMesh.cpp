@@ -1233,19 +1233,26 @@ int MyMesh::findRoom(const char* key) const {
 }
 
 // "0=Lobby*, 1=Tesla, 2=Opravy"   ('*' marks 'mark_room', -1 = none)
-int MyMesh::formatRoomList(char* out, int max_len, int mark_room) const {
+// with_online: "0=Lobby*(3), 1=Tesla(1)"  (online clients per room)
+int MyMesh::formatRoomList(char* out, int max_len, int mark_room, bool with_online) {
   int len = 0;
   out[0] = 0;
   for (int i = 0; i < MAX_SUBROOMS; i++) {
     if (!isRoomActive(i)) continue;
-    int n = snprintf(&out[len], max_len - len, "%s%d=%s%s", len ? ", " : "", i, rooms.names[i], i == mark_room ? "*" : "");
+    char cnt[8] = "";
+    if (with_online) {
+      SubRoomStats st;
+      getRoomStats(i, st);
+      snprintf(cnt, sizeof(cnt), "(%d)", st.clients);
+    }
+    int n = snprintf(&out[len], max_len - len, "%s%d=%s%s%s", len ? ", " : "", i, rooms.names[i], i == mark_room ? "*" : "", cnt);
     if (n < 0 || n >= max_len - len) { len = max_len - 1; break; }   // truncated
     len += n;
   }
   return len;
 }
 
-void MyMesh::expandWelcome(const ClientInfo* client, char* out, int max_len) const {
+void MyMesh::expandWelcome(const ClientInfo* client, char* out, int max_len) {
   uint8_t cur = client->extra.room.current_room < MAX_SUBROOMS ? client->extra.room.current_room : 0;
   char list[MAX_SUBROOMS * (SUBROOM_NAME_LEN + 6) + 1];
   int o = 0;
@@ -1345,7 +1352,20 @@ void MyMesh::handleUserCommand(ClientInfo* client, const char* command, char* re
 
   if (strcmp(word, "rooms") == 0 || strcmp(word, "r") == 0) {
     int l = snprintf(reply, REPLY_MAX, "Rooms: ");
-    formatRoomList(&reply[l], REPLY_MAX - l, cur);
+    formatRoomList(&reply[l], REPLY_MAX - l, cur, true);
+  } else if (strcmp(word, "online") == 0 || strcmp(word, "who") == 0) {   // "Online: 4 (Lobby 3, Tesla 1)"
+    int len = snprintf(reply, REPLY_MAX, "Online: %d", getNumOnlineClients());
+    bool first = true;
+    for (int i = 0; i < MAX_SUBROOMS && len < REPLY_MAX - 1; i++) {
+      SubRoomStats st;
+      getRoomStats(i, st);
+      if (!st.active || st.clients == 0) continue;
+      int n = snprintf(&reply[len], REPLY_MAX - len, "%s%s %d", first ? " (" : ", ", st.name, st.clients);
+      if (n < 0 || n >= REPLY_MAX - len) break;
+      len += n;
+      first = false;
+    }
+    if (!first && len < REPLY_MAX - 1) snprintf(&reply[len], REPLY_MAX - len, ")");
   } else if (((strcmp(word, "join") == 0 || strcmp(word, "j") == 0) && *arg)
              || strcmp(word, "exit") == 0 || strcmp(word, "leave") == 0) {   // /exit = back to the default room
     int idx = (word[0] == 'j') ? findRoom(arg) : 0;
@@ -1391,14 +1411,13 @@ bool MyMesh::handleRoomCommand(char* command, char* reply) {
     int len = 0;
     for (int i = 0; i < MAX_SUBROOMS && len < REPLY_MAX - 1; i++) {
       if (!isRoomActive(i)) continue;
-      int n_posts = 0, n_clients = 0;
+      int n_posts = 0;
       for (int k = 0; k < MAX_UNSYNCED_POSTS; k++) {
         if (posts[k].post_timestamp && posts[k].room_id == i) n_posts++;
       }
-      for (int c = 0; c < acl.getNumClients(); c++) {
-        auto cl = acl.getClientByIdx(c);
-        if (cl->last_activity && cl->extra.room.current_room == i) n_clients++;
-      }
+      SubRoomStats st;
+      getRoomStats(i, st);
+      int n_clients = st.clients;   // online (active within ROOM_ONLINE_SECS), same as on the display
       int n = snprintf(&reply[len], REPLY_MAX - len, "%s%d=%s p%d c%d", len ? ", " : "", i, rooms.names[i], n_posts, n_clients);
       if (n < 0 || n >= REPLY_MAX - len) break;
       len += n;

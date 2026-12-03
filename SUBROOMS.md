@@ -12,18 +12,21 @@ Upraveno nad MeshCore v1.18.0 (commit 75b04ef). Companion firmware ani aplikace 
 ## Příkazy pro uživatele (napíšou se jako běžná zpráva do chatu)
 | Příkaz | Význam |
 |---|---|
-| `/rooms` (`/r`) | seznam rooms, `*` = kde jsem |
+| `/rooms` (`/r`) | seznam rooms s počtem online uživatelů, `*` = kde jsem |
 | `/join <číslo\|název>` (`/j`) | přepnutí do room |
 | `/exit` (`/leave`) | návrat do výchozí room (0) |
 | `/where` (`/w`) | kde jsem |
+| `/online` (`/who`) | počet online uživatelů celkem a po rooms |
 | `/help` | nápověda |
 
 Fungují i pro hosty bez práva zápisu. Server toleruje mezery a neviditelné znaky před lomítkem i JSON-escapované `\/` (některé klienty). Zpráva začínající `/` se neuloží jako příspěvek.
 
+**Online** = klient aktivní během poslední hodiny (přihlášení, psaní, potvrzení doručené zprávy), konstanta `ROOM_ONLINE_SECS`. Room server nemá trvalé spojení, takže přesnější údaj nezná.
+
 ## Admin CLI (sériová linka nebo vzdálená správa z companion aplikace)
 | Příkaz | Význam |
 |---|---|
-| `room.list` | rooms s počtem zpráv (p) a klientů (c) |
+| `room.list` | rooms s počtem zpráv (p) a online klientů (c) |
 | `room.add <název>` | přidá room do volného slotu 1–3 |
 | `room.del <č\|název>` | smaže room i její zprávy, klienty přesune do 0 |
 | `room.rename <č\|název> <nový>` | přejmenování (i room 0) |
