@@ -76,6 +76,7 @@
 #define SUBROOM_ALL            0xFF      // post_room for system posts sent to every sub-room
 #define SUBROOM_FLAG_PREFIX    0x01      // prefix pushed posts with "[room] "
 #define SUBROOM_FLAG_DISP_WAKE 0x02      // turn the display on when a new post arrives
+#define SUBROOM_FLAG_OPEN      0x04      // open room: any login (any/blank password) gets read-write access
 #define ROOM_ONLINE_SECS       3600      // client counts as 'online' if active within this time
 #define SUBROOMS_FILE          "/s_rooms"
 

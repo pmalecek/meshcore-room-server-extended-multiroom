@@ -363,6 +363,8 @@ void MyMesh::onAnonDataRecv(mesh::Packet *packet, const uint8_t *secret, const m
       } else {
         if (strcmp((char *)&data[8], _prefs.guest_password) == 0) {   // check the room/public password
           perm = PERM_ACL_READ_WRITE;
+        } else if (rooms.flags & SUBROOM_FLAG_OPEN) {   // open room: any password (also blank / old one) gets in
+          perm = PERM_ACL_READ_WRITE;
         } else if (_prefs.allow_read_only) {
           perm = PERM_ACL_GUEST;
         } else {
@@ -1402,8 +1404,8 @@ bool MyMesh::handleRoomCommand(char* command, char* reply) {
       len += n;
     }
     if (len < REPLY_MAX - 1) {
-      snprintf(&reply[len], REPLY_MAX - len, " | prefix %s, wake %s", (rooms.flags & SUBROOM_FLAG_PREFIX) ? "on" : "off",
-               (rooms.flags & SUBROOM_FLAG_DISP_WAKE) ? "on" : "off");
+      snprintf(&reply[len], REPLY_MAX - len, " | prefix %s, wake %s, open %s", (rooms.flags & SUBROOM_FLAG_PREFIX) ? "on" : "off",
+               (rooms.flags & SUBROOM_FLAG_DISP_WAKE) ? "on" : "off", (rooms.flags & SUBROOM_FLAG_OPEN) ? "on" : "off");
     }
   } else if (strcmp(sub, "last") == 0) {   // room.last  (diagnostics: newest post, first bytes in hex)
     int best = -1;
@@ -1422,6 +1424,17 @@ bool MyMesh::handleRoomCommand(char* command, char* reply) {
       }
       snprintf(&reply[len], REPLY_MAX - len, " txt:%s", p->text);
     }
+  } else if (strncmp(sub, "open ", 5) == 0) {   // room.open on|off  (anyone can log in, read and write)
+    if (strcmp(&sub[5], "on") == 0) {
+      rooms.flags |= SUBROOM_FLAG_OPEN;
+    } else if (strcmp(&sub[5], "off") == 0) {
+      rooms.flags &= ~SUBROOM_FLAG_OPEN;
+    } else {
+      snprintf(reply, REPLY_MAX, "ERR use: room.open on|off");
+      return true;
+    }
+    saveRooms();
+    snprintf(reply, REPLY_MAX, "OK");
   } else if (strncmp(sub, "wake ", 5) == 0) {   // room.wake on|off  (display on new post)
     if (strcmp(&sub[5], "on") == 0) {
       rooms.flags |= SUBROOM_FLAG_DISP_WAKE;
