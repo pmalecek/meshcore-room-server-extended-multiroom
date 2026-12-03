@@ -35,6 +35,7 @@ Fungují i pro hosty bez práva zápisu. Server toleruje mezery a neviditelné z
 | `room.prefix on\|off` | prefix `[název]` před zprávami (výchozí on, jen pokud existuje víc rooms) |
 | `room.post [@<č\|název>] <text>` | systémová zpráva do všech rooms, nebo do zvolené |
 | `room.last` | diagnostika: poslední příspěvek (room, autor, první bajty v hexu, text) |
+| `room.maxposts [1–64]` | kolik zpráv si server pamatuje (celkem za všechny rooms); bez parametru zobrazí aktuální hodnotu; při snížení se hned zahodí nejstarší (výchozí 64) |
 | `room.open on\|off` | otevřený room: přihlášení s jakýmkoli heslem (i prázdným nebo starým) dá práva ke čtení i zápisu; admin heslo dál dává admin práva (výchozí off) |
 | `room.wake on\|off` | rozsvícení displeje při nové zprávě (výchozí on) |
 

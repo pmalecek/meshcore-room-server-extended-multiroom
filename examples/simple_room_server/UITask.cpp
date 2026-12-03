@@ -94,13 +94,18 @@ void UITask::begin(NodePrefs* node_prefs, const char* build_date, const char* fi
   // strip off dash and commit hash by changing dash to null terminator
   // e.g: v1.2.3-abcdef -> v1.2.3
   char *version = strdup(firmware_version);
-  char *dash = strchr(version, '-');
-  if(dash){
-    *dash = 0;
+  char *mr = strstr(version, "-multiroom");
+  if (mr) {
+    mr[10] = 0;   // v1.2.3-multiroom-mr3-abcdef -> v1.2.3-multiroom (date doesn't fit on the line)
+    snprintf(_version_info, sizeof(_version_info), "%s", version);
+  } else {
+    char *dash = strchr(version, '-');
+    if(dash){
+      *dash = 0;
+    }
+    // v1.2.3 (1 Jan 2025)
+    snprintf(_version_info, sizeof(_version_info), "%s (%s)", version, build_date);
   }
-
-  // v1.2.3 (1 Jan 2025)
-  snprintf(_version_info, sizeof(_version_info), "%s (%s)", version, build_date);
   free(version);
 }
 
@@ -125,7 +130,7 @@ void UITask::renderOverview() {
   _display->print(tmp);
 
   _display->setCursor(0, 24);
-  snprintf(tmp, sizeof(tmp), "Zpravy: %d/%d", _mesh->getNumBufferedPosts(), MAX_UNSYNCED_POSTS);
+  snprintf(tmp, sizeof(tmp), "Zpravy: %d/%d", _mesh->getNumBufferedPosts(), _mesh->getMaxPosts());
   _display->print(tmp);
 
   // newest post over all rooms

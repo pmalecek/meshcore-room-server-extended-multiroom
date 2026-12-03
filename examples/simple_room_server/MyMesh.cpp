@@ -1,4 +1,5 @@
 #include "MyMesh.h"
+#include <stddef.h>   // offsetof
 
 #define REPLY_DELAY_MILLIS          1500
 #define PUSH_NOTIFY_DELAY_MILLIS    2000
@@ -61,6 +62,7 @@ void MyMesh::storePost(const mesh::Identity &author, const char *postData, uint8
   MESH_DEBUG_PRINTLN("room.post: storePost idx=%d text=%s", idx, posts[idx].text);
   MESH_DEBUG_PRINTLN("room.post: timestamp=%u", posts[idx].post_timestamp);
   next_post_idx = (next_post_idx + 1) % MAX_UNSYNCED_POSTS;
+  trimPosts();   // keep at most 'room.maxposts' posts
 
   next_push = futureMillis(PUSH_NOTIFY_DELAY_MILLIS);
   _num_posted++; // stats
@@ -735,6 +737,7 @@ MyMesh::MyMesh(mesh::MainBoard &board, mesh::Radio &radio, mesh::MillisecondCloc
   StrHelper::strncpy(rooms.names[0], SUBROOM_DEFAULT_NAME, sizeof(rooms.names[0]));
   StrHelper::strncpy(rooms.welcome, SUBROOM_DEFAULT_WELCOME, sizeof(rooms.welcome));
   rooms.flags = SUBROOM_FLAG_PREFIX | SUBROOM_FLAG_DISP_WAKE;
+  rooms.max_posts = MAX_UNSYNCED_POSTS;
 
   memset(default_scope.key, 0, sizeof(default_scope.key));
 }
@@ -1133,7 +1136,7 @@ void MyMesh::loop() {
 /* ------------------------------ Sub-rooms ------------------------------ */
 
 #define SUBROOMS_FILE_MAGIC   0x52   // 'R'
-#define SUBROOMS_FILE_VER     1
+#define SUBROOMS_FILE_VER     2     // v2: + max_posts (v1 files are still read)
 #define REPLY_MAX             (MAX_POST_TEXT_LEN+1)
 
 static bool strEqNoCase(const char* a, const char* b) {
@@ -1178,15 +1181,20 @@ void MyMesh::loadRooms() {
 
   uint8_t hdr[3];
   SubRoomConfig tmp;
-  bool ok = file.read(hdr, 3) == 3
-         && hdr[0] == SUBROOMS_FILE_MAGIC && hdr[1] == SUBROOMS_FILE_VER && hdr[2] == MAX_SUBROOMS
-         && file.read((uint8_t *)&tmp, sizeof(tmp)) == sizeof(tmp);
+  memset(&tmp, 0, sizeof(tmp));
+  bool ok = file.read(hdr, 3) == 3 && hdr[0] == SUBROOMS_FILE_MAGIC && hdr[2] == MAX_SUBROOMS;
+  if (ok) {
+    int want = hdr[1] == 1 ? (int)offsetof(SubRoomConfig, max_posts)   // v1: without max_posts
+             : hdr[1] == SUBROOMS_FILE_VER ? (int)sizeof(tmp) : -1;
+    ok = want > 0 && (int)file.read((uint8_t *)&tmp, want) == want;
+  }
   file.close();
 
   if (ok) {
     for (int i = 0; i < MAX_SUBROOMS; i++) tmp.names[i][SUBROOM_NAME_LEN] = 0;   // sanitise
     tmp.welcome[SUBROOM_WELCOME_LEN] = 0;
     if (tmp.names[0][0] == 0) StrHelper::strncpy(tmp.names[0], SUBROOM_DEFAULT_NAME, sizeof(tmp.names[0]));
+    if (tmp.max_posts < 1 || tmp.max_posts > MAX_UNSYNCED_POSTS) tmp.max_posts = MAX_UNSYNCED_POSTS;
     rooms = tmp;
   } else {
     MESH_DEBUG_PRINTLN("loadRooms: invalid %s, using defaults", SUBROOMS_FILE);
@@ -1317,6 +1325,20 @@ void MyMesh::applyForceSince(ClientInfo* client, uint32_t force_since) {
   }
 }
 
+// drop the oldest posts while more than 'max_posts' are stored
+void MyMesh::trimPosts() {
+  for (;;) {
+    int count = 0, oldest = -1;
+    for (int k = 0; k < MAX_UNSYNCED_POSTS; k++) {
+      if (posts[k].post_timestamp == 0) continue;
+      count++;
+      if (oldest < 0 || posts[k].post_timestamp < posts[oldest].post_timestamp) oldest = k;
+    }
+    if (count <= rooms.max_posts || oldest < 0) return;
+    memset(&posts[oldest], 0, sizeof(posts[oldest]));
+  }
+}
+
 void MyMesh::clearRoomPosts(int idx) {
   for (int k = 0; k < MAX_UNSYNCED_POSTS; k++) {
     if (posts[k].room_id == idx) memset(&posts[k], 0, sizeof(posts[k]));   // timestamp 0 = never pushed
@@ -1423,8 +1445,8 @@ bool MyMesh::handleRoomCommand(char* command, char* reply) {
       len += n;
     }
     if (len < REPLY_MAX - 1) {
-      snprintf(&reply[len], REPLY_MAX - len, " | prefix %s, wake %s, open %s", (rooms.flags & SUBROOM_FLAG_PREFIX) ? "on" : "off",
-               (rooms.flags & SUBROOM_FLAG_DISP_WAKE) ? "on" : "off", (rooms.flags & SUBROOM_FLAG_OPEN) ? "on" : "off");
+      snprintf(&reply[len], REPLY_MAX - len, " | prefix %s, wake %s, open %s, max %d", (rooms.flags & SUBROOM_FLAG_PREFIX) ? "on" : "off",
+               (rooms.flags & SUBROOM_FLAG_DISP_WAKE) ? "on" : "off", (rooms.flags & SUBROOM_FLAG_OPEN) ? "on" : "off", rooms.max_posts);
     }
   } else if (strcmp(sub, "last") == 0) {   // room.last  (diagnostics: newest post, first bytes in hex)
     int best = -1;
@@ -1442,6 +1464,22 @@ bool MyMesh::handleRoomCommand(char* command, char* reply) {
         len += snprintf(&reply[len], REPLY_MAX - len, "%02X", (uint8_t)p->text[i]);
       }
       snprintf(&reply[len], REPLY_MAX - len, " txt:%s", p->text);
+    }
+  } else if (strncmp(sub, "maxposts", 8) == 0 && (sub[8] == 0 || sub[8] == ' ')) {   // room.maxposts [1..MAX]
+    const char* arg = &sub[8];
+    while (*arg == ' ') arg++;
+    if (*arg == 0) {
+      snprintf(reply, REPLY_MAX, "> %d (max %d)", rooms.max_posts, MAX_UNSYNCED_POSTS);
+    } else {
+      int n = atoi(arg);
+      if (n < 1 || n > MAX_UNSYNCED_POSTS) {
+        snprintf(reply, REPLY_MAX, "ERR use: room.maxposts 1-%d", MAX_UNSYNCED_POSTS);
+      } else {
+        rooms.max_posts = n;
+        trimPosts();   // drop the oldest ones right away, if over the new limit
+        saveRooms();
+        snprintf(reply, REPLY_MAX, "OK - %d posts", n);
+      }
     }
   } else if (strncmp(sub, "open ", 5) == 0) {   // room.open on|off  (anyone can log in, read and write)
     if (strcmp(&sub[5], "on") == 0) {

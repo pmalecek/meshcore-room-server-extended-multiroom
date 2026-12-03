@@ -32,7 +32,7 @@
 #endif
 
 #ifndef FIRMWARE_VERSION
-  #define FIRMWARE_VERSION   "v1.18.0"
+  #define FIRMWARE_VERSION   "v1.18.0-multiroom"
 #endif
 
 #ifndef LORA_FREQ
@@ -98,6 +98,7 @@ struct SubRoomConfig {
   char names[MAX_SUBROOMS][SUBROOM_NAME_LEN+1];   // empty name = unused slot (slot 0 always used)
   char welcome[SUBROOM_WELCOME_LEN+1];            // template: {name} {room} {rooms}
   uint8_t flags;                                  // SUBROOM_FLAG_*
+  uint8_t max_posts;                              // posts kept in memory (1..MAX_UNSYNCED_POSTS), file v2+
 };
 
 #ifndef SERVER_RESPONSE_DELAY
@@ -180,6 +181,7 @@ class MyMesh : public mesh::Mesh, public CommonCLICallbacks {
   void handleUserCommand(ClientInfo* client, const char* command, char* reply);
   bool handleRoomCommand(char* command, char* reply);
   void clearRoomPosts(int idx);
+  void trimPosts();
   void applyForceSince(ClientInfo* client, uint32_t force_since);
   bool processAck(const uint8_t *data);
   mesh::Packet* createSelfAdvert();
@@ -241,6 +243,7 @@ public:
   // for UI / display
   void getRoomStats(int idx, SubRoomStats& out);
   int  getNumBufferedPosts() const;
+  int  getMaxPosts() const { return rooms.max_posts; }
   int  getNumOnlineClients();
   uint16_t getNumPosted() const { return _num_posted; }
   uint32_t getCurrentTime() { return getRTCClock()->getCurrentTime(); }
