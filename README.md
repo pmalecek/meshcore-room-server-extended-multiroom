@@ -1,6 +1,6 @@
 # MeshCore – Room Server Extended (multi-room)
 
-> **This is a fork of [MeshCore](https://github.com/meshcore-dev/MeshCore)** (based on v1.18.0, commit `75b04ef`).
+> **This is a fork of [MeshCore](https://github.com/meshcore-dev/MeshCore)** (based on **v1.19.0**, tag `room-server-v1.19.0`; upstream releases are merged in).
 > It extends the **room server** firmware so that one node works as a hub with up to **4 sub-rooms**.
 > Everything else is unchanged upstream MeshCore. Companion firmware and apps need no changes.
 
@@ -27,7 +27,8 @@ pio run -e Heltec_v3_room_server -t upload
 ```
 Other room server targets (`*_room_server` environments) should work too, but only Heltec V3 has been tested.
 
-Changed files: `examples/simple_room_server/*`, `src/helpers/ClientACL.h`.
+Changed files: `examples/simple_room_server/*` (incl. `RoomUI.*` display screens), `src/helpers/ClientACL.h`,
+`src/helpers/ui/server/UITask.*` and `src/helpers/ui/UIScreenProvider.h` (optional extra screens hook, repeaters are unaffected).
 
 ---
 
@@ -71,6 +72,7 @@ For developers:
 
 - Install [PlatformIO](https://docs.platformio.org) in [Visual Studio Code](https://code.visualstudio.com).
 - Clone and open the MeshCore repository in Visual Studio Code.
+- For the LilyGO T3 STM32, see the [board build and flashing guide](./variants/lilygo_t3_stm32/README.md).
 - See the example applications you can modify and run:
   - [Companion Radio](./examples/companion_radio) - For use with an external chat app, over BLE, USB or Wi-Fi.
   - [KISS Modem](./examples/kiss_modem) - Serial KISS protocol bridge for host applications. ([protocol docs](./docs/kiss_modem_protocol.md))

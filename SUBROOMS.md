@@ -1,6 +1,8 @@
 # Room server: sub-rooms
 
-Upraveno nad MeshCore v1.18.0 (commit 75b04ef). Companion firmware ani aplikace se nemění.
+Upraveno nad MeshCore v1.19.0 (tag `room-server-v1.19.0`). Companion firmware ani aplikace se nemění.
+
+Od 1.19.0 má upstream sdílený displejový `UITask` pro repeater i room server (`src/helpers/ui/server`). Naše obrazovky jsou v `examples/simple_room_server/RoomUI.*` a do sdíleného `UITask` se připojují přes rozhraní `UIScreenProvider`. Repeater se nemění. Dlouhé podržení tlačítka PRG desku vypne (novinka upstreamu).
 
 ## Co to dělá
 - Jeden room server má až 4 sub-rooms: **0 = výchozí** (nejde smazat, jen přejmenovat) a **1–3 volitelné**.
